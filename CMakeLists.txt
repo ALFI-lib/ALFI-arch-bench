@@ -53,7 +53,11 @@ set(ALFI_ENABLE_BENCHES ON)
 
 add_subdirectory(ALFI)
 
-foreach(bench_target IN ITEMS bench_barycentric bench_hermite)
+foreach(bench_target IN ITEMS
+		bench_barycentric
+		bench_hermite
+		bench_moving_average
+		bench_exponential_moving_average)
 	target_compile_options(${bench_target} PRIVATE ${ALFI_ARCH_FLAGS} ${ALFI_PROFILE_FLAGS})
 
 	if(ALFI_OPENMP)

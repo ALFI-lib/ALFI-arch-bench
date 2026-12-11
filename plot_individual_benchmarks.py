@@ -101,14 +101,6 @@ def plot_barycentric(data, output_dir, filename):
 		marker='o',
 	)
 
-	for x, y in zip(x_values, y_values):
-		ax.annotate(
-			f'{y:.2e}',
-			(x, y),
-			textcoords='offset points',
-			xytext=(5, 5),
-		)
-
 	ax.set_title(f'Barycentric interpolation - {filename}')
 	ax.set_xlabel('n')
 	ax.set_ylabel('Time (ns)')
@@ -223,14 +215,6 @@ def plot_hermite_values(data, output_dir, filename):
 		writer.writerow(['n', 'time'])
 		writer.writerows(zip(x_values, y_values))
 
-	for x, y in zip(x_values, y_values):
-		ax.annotate(
-			f'{y:.2e}',
-			(x, y),
-			textcoords='offset points',
-			xytext=(5, 5),
-		)
-
 	ax.set_title(f'Hermite spline evaluation - {filename}')
 	ax.set_xlabel('n')
 	ax.set_ylabel('Time (ns)')
@@ -245,6 +229,105 @@ def plot_hermite_values(data, output_dir, filename):
 	plt.close(fig)
 
 
+
+LENGTH_NAMES = {
+	0: '10',
+	1: 'n / 10',
+	2: 'n / 2',
+	3: 'n',
+}
+
+
+def plot_smoothing(data, output_dir, filename, family, title, suffix):
+	rows = [
+		row for row in data
+		if row['family'] == family
+	]
+
+	if not rows:
+		return
+
+	length_types = sorted({
+		get_arg(row, 'length_type')
+		for row in rows
+	})
+
+	for length_type in length_types:
+		length_rows = [
+			row for row in rows
+			if get_arg(row, 'length_type') == length_type
+		]
+		length_rows.sort(key=lambda row: get_arg(row, 'n'))
+
+		x_values = [get_arg(row, 'n') for row in length_rows]
+		y_values = [row['time'] for row in length_rows]
+		length_name = LENGTH_NAMES.get(length_type, f'type {length_type}')
+
+		with (output_dir / f'{filename}-{suffix}-length{length_type}.tsv').open('w', newline='') as file:
+			writer = csv.writer(file, delimiter='\t', lineterminator='\n')
+			writer.writerow(['n', 'length', 'time'])
+			writer.writerows(zip(x_values, [length_name] * len(x_values), y_values))
+
+		fig, ax = plt.subplots()
+		ax.plot(x_values, y_values, marker='o')
+		ax.set_title(f'{title} - {filename} - length {length_name}')
+		ax.set_xlabel('n')
+		ax.set_ylabel('Time (ns)')
+		ax.set_xscale('log', base=2)
+		ax.set_yscale('log')
+		ax.minorticks_on()
+		ax.grid(True, which='major')
+		ax.grid(True, which='minor', alpha=0.3)
+		fig.tight_layout()
+		fig.savefig(output_dir / f'{filename}-{suffix}-length{length_type}.svg')
+		plt.close(fig)
+
+
+def plot_smoothing_boxplot(data, output_dir, filename, family, title, suffix):
+	rows = [
+		row for row in data
+		if row['family'] == family
+	]
+
+	if not rows:
+		return
+
+	length_types = sorted({
+		get_arg(row, 'length_type')
+		for row in rows
+	})
+
+	for length_type in length_types:
+		length_rows = [
+			row for row in rows
+			if get_arg(row, 'length_type') == length_type
+		]
+		n_values = sorted({get_arg(row, 'n') for row in length_rows})
+		measurements = [
+			[
+				row['time'] for row in length_rows
+				if get_arg(row, 'n') == n
+			]
+			for n in n_values
+		]
+
+		# A box plot is informative only when there are multiple independent measurements.
+		if not any(len(values) > 1 for values in measurements):
+			continue
+
+		fig, ax = plt.subplots()
+		ax.boxplot(measurements, labels=[str(n) for n in n_values])
+		ax.set_title(f'{title} distribution - {filename} - length {LENGTH_NAMES.get(length_type, length_type)}')
+		ax.set_xlabel('n')
+		ax.set_ylabel('Time (ns)')
+		ax.set_yscale('log')
+		ax.tick_params(axis='x', labelrotation=45)
+		ax.grid(True, axis='y', which='both', alpha=0.3)
+		fig.tight_layout()
+		fig.savefig(output_dir / f'{filename}-{suffix}-boxplot-length{length_type}.svg')
+		plt.close(fig)
+
+
 def main():
 	PLOTS_DIR.mkdir(parents=True, exist_ok=True)
 
@@ -254,9 +337,43 @@ def main():
 		benchmarks = load_results(path)
 		data = prepare_data(benchmarks)
 
-		plot_barycentric(data, PLOTS_DIR, path.stem)
-		plot_hermite_construction(data, PLOTS_DIR, path.stem)
-		plot_hermite_values(data, PLOTS_DIR, path.stem)
+		# plot_barycentric(data, PLOTS_DIR, path.stem)
+		# plot_hermite_construction(data, PLOTS_DIR, path.stem)
+		# plot_hermite_values(data, PLOTS_DIR, path.stem)
+
+		plot_smoothing(
+			data, PLOTS_DIR, path.stem,
+			'BM_moving_average', 'Moving average construction', 'moving-average',
+		)
+		plot_smoothing(
+			data, PLOTS_DIR, path.stem,
+			'BM_exponential_moving_average', 'Exponential moving average construction', 'exponential-moving-average',
+		)
+		plot_smoothing(
+			data, PLOTS_DIR, path.stem,
+			'BM_moving_average_values', 'Moving average evaluation', 'moving-average-values',
+		)
+		plot_smoothing(
+			data, PLOTS_DIR, path.stem,
+			'BM_exponential_moving_average_values', 'Exponential moving average evaluation', 'exponential-moving-average-values',
+		)
+
+		plot_smoothing_boxplot(
+			data, PLOTS_DIR, path.stem,
+			'BM_moving_average', 'Moving average construction', 'moving-average',
+		)
+		plot_smoothing_boxplot(
+			data, PLOTS_DIR, path.stem,
+			'BM_exponential_moving_average', 'Exponential moving average construction', 'exponential-moving-average',
+		)
+		plot_smoothing_boxplot(
+			data, PLOTS_DIR, path.stem,
+			'BM_moving_average_values', 'Moving average evaluation', 'moving-average-values',
+		)
+		plot_smoothing_boxplot(
+			data, PLOTS_DIR, path.stem,
+			'BM_exponential_moving_average_values', 'Exponential moving average evaluation', 'exponential-moving-average-values',
+		)
 
 
 if __name__ == '__main__':

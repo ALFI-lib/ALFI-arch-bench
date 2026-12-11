@@ -123,14 +123,6 @@ def plot_series(ax, rows, label):
 		label=label,
 	)
 
-	for x, y in zip(x_values, y_values):
-		ax.annotate(
-			f'{y:.2e}',
-			(x, y),
-			textcoords='offset points',
-			xytext=(5, 5),
-		)
-
 	return x_values, y_values
 
 
@@ -284,6 +276,76 @@ def plot_hermite_values_comparison(
 	save_series_tsv(output_path.with_suffix('.tsv'), series_data)
 
 
+
+LENGTH_NAMES = {
+	0: '10',
+	1: 'n / 10',
+	2: 'n / 2',
+	3: 'n',
+}
+
+
+def plot_smoothing_comparison(
+	data,
+	series,
+	family,
+	length_type,
+	title,
+	output_path,
+):
+	rows_by_series = []
+
+	for label, conditions in series:
+		rows = [
+			row for row in data
+			if row['family'] == family
+			and get_arg(row, 'length_type') == length_type
+			and all(row[key] == value for key, value in conditions.items())
+		]
+
+		if rows:
+			rows_by_series.append((label, rows))
+
+	if not rows_by_series:
+		return
+
+	fig, ax = plt.subplots()
+	series_data = []
+
+	for label, rows in rows_by_series:
+		x_values, y_values = plot_series(ax, rows, label)
+		series_data.append((label, x_values, y_values))
+
+	ax.set_title(f'{title} - length {LENGTH_NAMES[length_type]}')
+	configure_axis(ax)
+	ax.legend()
+
+	fig.tight_layout()
+	fig.savefig(output_path)
+	plt.close(fig)
+
+	save_series_tsv(output_path.with_suffix('.tsv'), series_data)
+
+
+def plot_smoothing_comparisons(data, series, prefix, output_dir):
+	for label, family in (
+		('Moving average', 'BM_moving_average'),
+		('Exponential moving average', 'BM_exponential_moving_average'),
+		('Moving average evaluation', 'BM_moving_average_values'),
+		('Exponential moving average evaluation', 'BM_exponential_moving_average_values'),
+	):
+		for length_type in sorted(LENGTH_NAMES):
+			suffix = f'{family.lower()}-length{length_type}'
+			plot_smoothing_comparison(
+				data,
+				series,
+				family,
+				length_type,
+				f'{label} - {prefix}',
+				output_dir / f'{suffix}-{prefix}.svg',
+			)
+
+
 def plot_architecture_comparisons(data):
 	output_dir = PLOTS_DIR / 'architecture'
 	output_dir.mkdir(parents=True, exist_ok=True)
@@ -323,25 +385,32 @@ def plot_architecture_comparisons(data):
 
 			prefix = f'{compiler}-{profile}'
 
-			plot_barycentric_comparison(
-				data,
-				series,
-				f'Barycentric interpolation - {prefix}',
-				output_dir / f'barycentric-{prefix}.svg',
-			)
+			# plot_barycentric_comparison(
+			# 	data,
+			# 	series,
+			# 	f'Barycentric interpolation - {prefix}',
+			# 	output_dir / f'barycentric-{prefix}.svg',
+			# )
 
-			plot_hermite_construction_comparison(
-				data,
-				series,
-				f'{prefix}',
-				output_dir / f'hermite-construction-{prefix}',
-			)
+			# plot_hermite_construction_comparison(
+			# 	data,
+			# 	series,
+			# 	f'{prefix}',
+			# 	output_dir / f'hermite-construction-{prefix}',
+			# )
 
-			plot_hermite_values_comparison(
+			# plot_hermite_values_comparison(
+			# 	data,
+			# 	series,
+			# 	f'Hermite spline evaluation - {prefix}',
+			# 	output_dir / f'hermite-values-{prefix}.svg',
+			# )
+
+			plot_smoothing_comparisons(
 				data,
 				series,
-				f'Hermite spline evaluation - {prefix}',
-				output_dir / f'hermite-values-{prefix}.svg',
+				prefix,
+				output_dir,
 			)
 
 
@@ -379,25 +448,32 @@ def plot_compiler_comparisons(data):
 
 			prefix = f'{arch}-{profile}'
 
-			plot_barycentric_comparison(
-				data,
-				series,
-				f'Barycentric interpolation - {prefix}',
-				output_dir / f'barycentric-{prefix}.svg',
-			)
+			# plot_barycentric_comparison(
+			# 	data,
+			# 	series,
+			# 	f'Barycentric interpolation - {prefix}',
+			# 	output_dir / f'barycentric-{prefix}.svg',
+			# )
 
-			plot_hermite_construction_comparison(
-				data,
-				series,
-				f'{prefix}',
-				output_dir / f'hermite-construction-{prefix}',
-			)
+			# plot_hermite_construction_comparison(
+			# 	data,
+			# 	series,
+			# 	f'{prefix}',
+			# 	output_dir / f'hermite-construction-{prefix}',
+			# )
 
-			plot_hermite_values_comparison(
+			# plot_hermite_values_comparison(
+			# 	data,
+			# 	series,
+			# 	f'Hermite spline evaluation - {prefix}',
+			# 	output_dir / f'hermite-values-{prefix}.svg',
+			# )
+
+			plot_smoothing_comparisons(
 				data,
 				series,
-				f'Hermite spline evaluation - {prefix}',
-				output_dir / f'hermite-values-{prefix}.svg',
+				prefix,
+				output_dir,
 			)
 
 
@@ -430,25 +506,32 @@ def plot_profile_comparisons(data):
 
 			prefix = f'{arch}-{compiler}'
 
-			plot_barycentric_comparison(
-				data,
-				series,
-				f'Barycentric interpolation - {prefix}',
-				output_dir / f'barycentric-{prefix}.svg',
-			)
+			# plot_barycentric_comparison(
+			# 	data,
+			# 	series,
+			# 	f'Barycentric interpolation - {prefix}',
+			# 	output_dir / f'barycentric-{prefix}.svg',
+			# )
 
-			plot_hermite_construction_comparison(
-				data,
-				series,
-				f'{prefix}',
-				output_dir / f'hermite-construction-{prefix}',
-			)
+			# plot_hermite_construction_comparison(
+			# 	data,
+			# 	series,
+			# 	f'{prefix}',
+			# 	output_dir / f'hermite-construction-{prefix}',
+			# )
 
-			plot_hermite_values_comparison(
+			# plot_hermite_values_comparison(
+			# 	data,
+			# 	series,
+			# 	f'Hermite spline evaluation - {prefix}',
+			# 	output_dir / f'hermite-values-{prefix}.svg',
+			# )
+
+			plot_smoothing_comparisons(
 				data,
 				series,
-				f'Hermite spline evaluation - {prefix}',
-				output_dir / f'hermite-values-{prefix}.svg',
+				prefix,
+				output_dir,
 			)
 
 

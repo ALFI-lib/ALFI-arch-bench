@@ -39,9 +39,9 @@ PROFILES = {
 	'O3': {
 		'cmake_profile': 'O3',
 	},
-	'O3-openmp': {
-		'cmake_profile': 'O3-openmp',
-	},
+	# 'O3-openmp': {
+	# 	'cmake_profile': 'O3-openmp',
+	# },
 }
 
 
